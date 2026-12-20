@@ -75,12 +75,14 @@ jobs:
       - name: Scan dependencies and repository configuration with Trivy (SCA)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           scanners: vuln,misconfig
           format: sarif
           output: trivy-fs.sarif
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           ignore-unfixed: true
           exit-code: '1'
 
@@ -164,10 +166,12 @@ jobs:
       - name: Scan runtime image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.77.0
           image-ref: ${{ steps.image_ref.outputs.value }}
           format: sarif
           output: trivy-image.sarif
           severity: CRITICAL
+          limit-severities-for-sarif: true
           ignore-unfixed: true
           exit-code: '1'
 
