@@ -73,7 +73,7 @@ jobs:
           category: /language:java-kotlin
 
       - name: Scan dependencies and repository configuration with Trivy (SCA)
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -162,7 +162,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan runtime image with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.image_ref.outputs.value }}
           format: sarif
