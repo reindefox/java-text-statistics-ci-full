@@ -22,4 +22,5 @@ EXPOSE 8080
 
 # Приложение слушает непривилегированный порт и запускается от имени пользователя без прав root.
 USER 10001:10001
+LABEL org.opencontainers.image.source="https://github.com/reindefox/java-text-statistics-ci-full"
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
