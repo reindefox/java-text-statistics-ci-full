@@ -1,0 +1,4 @@
+# Copy this file to inventory.ini and replace placeholders locally.
+# Never commit real hostnames, usernames or SSH key paths when they are private.
+[app]
+YOUR_SERVER_HOST ansible_user=YOUR_SSH_USER ansible_port=22 ansible_python_interpreter=/usr/bin/python3

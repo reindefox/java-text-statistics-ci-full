@@ -1,0 +1,122 @@
+---
+- name: Deploy Java Text Statistics API
+  hosts: app
+  become: true
+  gather_facts: true
+
+  vars:
+    app_name: java-text-statistics
+    container_name: java-text-statistics
+    app_port: 8080
+    container_port: 8080
+    image_ref: "{{ lookup('env', 'IMAGE_REF') }}"
+    ghcr_username: "{{ lookup('env', 'GHCR_USERNAME') }}"
+    ghcr_token: "{{ lookup('env', 'GHCR_TOKEN') }}"
+
+  tasks:
+    - name: Validate deployment inputs and operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == 'Debian'
+          - image_ref is match('^ghcr[.]io/.+:sha-[0-9a-f]{40}$')
+          - ghcr_username | length > 0
+          - ghcr_token | length > 0
+          - app_port | int >= 1
+          - app_port | int <= 65535
+        fail_msg: "Use a Debian-family host and pass an immutable GHCR SHA image plus registry credentials."
+
+    - name: Gather installed package metadata
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Ensure Python requests dependency is installed
+      ansible.builtin.apt:
+        name: python3-requests
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: "'python3-requests' not in ansible_facts.packages"
+
+    - name: Ensure Docker service is running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Ensure application directory exists
+      ansible.builtin.file:
+        path: /opt/{{ app_name }}
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Inspect immutable image already cached on the host
+      community.docker.docker_image_info:
+        name: "{{ image_ref }}"
+      register: local_image_info
+      changed_when: false
+
+    - name: Pull requested image if it is not already present
+      when: local_image_info.images | length == 0
+      block:
+        - name: Authenticate to GHCR (credentials are never printed)
+          community.docker.docker_login:
+            registry_url: ghcr.io
+            username: "{{ ghcr_username }}"
+            password: "{{ ghcr_token }}"
+            state: present
+          no_log: true
+
+        - name: Pull immutable application image
+          community.docker.docker_image:
+            name: "{{ image_ref }}"
+            source: pull
+            state: present
+
+      always:
+        - name: Remove GHCR credentials from the remote Docker config
+          community.docker.docker_login:
+            registry_url: ghcr.io
+            state: absent
+          no_log: true
+
+    - name: Ensure application container is running
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_ref }}"
+        state: started
+        pull: false
+        recreate: false
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ app_port }}:{{ container_port }}"
+        env:
+          PORT: "{{ container_port | string }}"
+        labels:
+          app: "{{ app_name }}"
+          managed-by: ansible
+        comparisons:
+          image: strict
+          env: allow_more_present
+          labels: allow_more_present
+          restart_policy: strict
+
+    - name: Wait for the deployed API health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/health"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: health_result
+      retries: 20
+      delay: 3
+      until:
+        - health_result.status == 200
+        - health_result.json.status == 'ok'
+
+    - name: Show deployment version (no credentials)
+      ansible.builtin.debug:
+        msg:
+          - "Container {{ container_name }} is healthy."
+          - "Running image: {{ image_ref }}"

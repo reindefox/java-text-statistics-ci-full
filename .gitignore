@@ -1,0 +1,8 @@
+/target/
+/test-results/
+*.class
+.idea/
+.vscode/
+.DS_Store
+.env
+infra/ansible/inventory.ini
